@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="robots" content="noindex">
+<title>Central de Comando</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { overflow: auto; height: auto; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 18px 14px 80px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 14px; }
+  .top .who { text-align: right; font-family: var(--cond); font-weight: 700; color: var(--muted); }
+  .top .who div { line-height: 1.15; } .top .who b { color: var(--cash); font-size: 19px; }
+  .atabs { display: flex; gap: 4px; margin-bottom: 16px; overflow-x: auto; }
+  .atabs button { padding: 9px 14px; font-family: var(--cond); font-weight: 700; letter-spacing: 1px; font-size: 16px; background: var(--panel2); border-radius: 3px; color: var(--muted); white-space: nowrap; }
+  .atabs button.on { background: var(--gold); color: #000; }
+  .pane { display: none; } .pane.on { display: block; }
+  label { display: block; font-family: var(--cond); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 13px; color: var(--muted); margin: 14px 0 5px; }
+  input, select, textarea { width: 100%; padding: 11px; background: #12151c; border: 1px solid var(--line); color: var(--text); border-radius: 4px; font-size: 16px; }
+  textarea { min-height: 90px; resize: vertical; }
+  .row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+  .row > * { min-width: 0; }
+  @media (max-width: 520px) { .row.stack { grid-template-columns: minmax(0,1fr); } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 8px 11px; background: var(--panel2); border: 1px solid var(--line); border-radius: 20px; font-size: 14px; }
+  .chips button.on { background: var(--gold); color: #000; border-color: var(--gold); font-weight: 700; }
+  .tpl-box { margin-top: 14px; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; }
+  .tpl-box summary { cursor: pointer; font-family: var(--cond); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; color: #c8a27a; }
+  .tpl-box .chips { margin-top: 10px; }
+  #tpl button, #tpl-hiro button { border-style: dashed; color: var(--blue); font-size: 13.5px; }
+  #pick-map { height: 260px; border-radius: 4px; margin-top: 8px; border: 1px solid var(--line); }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .quick button { font-size: 12.5px; padding: 5px 9px; background: var(--panel2); border-radius: 12px; color: var(--blue); }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 15px; }
+  .check input { width: auto; }
+  .item { display: flex; gap: 10px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--gold)); padding: 10px 12px; margin-bottom: 7px; border-radius: 3px; }
+  .item .t { font-family: var(--cond); font-weight: 700; font-size: 18px; }
+  .item .m { font-size: 12.5px; color: var(--muted); }
+  .item .acts { margin-left: auto; display: flex; gap: 4px; flex: none; }
+  .item .acts button { padding: 7px 9px; background: rgba(255,255,255,.06); border-radius: 3px; font-size: 13px; }
+  .item.done { opacity: .5; }
+  .ok { color: var(--cash); font-size: 14px; margin-top: 8px; min-height: 18px; }
+  .info-box { background: var(--panel2); border-radius: 4px; padding: 12px; font-size: 14px; line-height: 1.6; }
+  .info-box b { display: inline; }
+  .search { display: flex; gap: 6px; margin-top: 6px; } .search button { padding: 0 14px; background: var(--panel2); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span id="app-name">MISSÃO MOMO</span><small>Central de comando</small></div>
+    <div class="who" id="who"></div>
+  </div>
+
+  <div class="atabs">
+    <button class="on" data-p="new">+ Nova missão</button>
+    <button data-p="special">🌟 Especial</button>
+    <button data-p="list">Missões</button>
+    <button data-p="rotina">Rotina</button>
+    <button data-p="rewards">Prêmios</button>
+    <button data-p="redeems">Resgates <span id="b-red"></span></button>
+    <button data-p="more">Mais</button>
+  </div>
+
+  <!-- NOVA MISSÃO -->
+  <section class="pane on" id="p-new">
+    <h2 class="h2" id="form-title">NOVA MISSÃO</h2>
+    <label>Para quem</label>
+    <div class="chips" id="f-player"></div>
+    <details class="tpl-box"><summary>🐶 Missões prontas do Hiro</summary><div class="chips" id="tpl-hiro"></div></details>
+    <details class="tpl-box" style="margin-top:8px"><summary style="color:var(--pink)">💜 Missões de casal</summary><div class="chips" id="tpl-casal"></div></details>
+    <label>Nome da missão</label>
+    <input id="f-title" placeholder="Ex.: Pia limpinha" maxlength="60">
+    <label>Mensagem / instruções</label>
+    <textarea id="f-brief" placeholder="O que precisa ser feito. Aparece como mensagem no celular do jogo."></textarea>
+    <label>Categoria</label>
+    <div class="chips" id="f-cat"></div>
+    <div class="row">
+      <div><label>Grana ($)</label><input id="f-points" type="number" min="0" step="5" value="30"></div>
+      <div><label>Experiência (XP)</label><input id="f-xp" type="number" min="0" step="5" value="25"></div>
+    </div>
+    <div class="quick" id="f-diff">
+      <button data-p="15" data-x="10">Fácil</button><button data-p="30" data-x="25">Normal</button>
+      <button data-p="60" data-x="45">Difícil</button><button data-p="120" data-x="80">Épica</button>
+    </div>
+
+    <label>Onde</label>
+    <div class="chips" id="f-loc">
+      <button data-v="nenhum" class="on">Sem local</button><button data-v="casa">🏠 Em casa</button><button data-v="cidade">📍 Na cidade</button>
+    </div>
+    <div id="loc-casa" hidden><label>Cômodo</label><div class="chips" id="f-room"></div>
+      <label id="tpl-label">Missões prontas deste cômodo</label><div class="chips" id="tpl"></div>
+      <div class="hint">Toque numa para preencher o formulário. Dá pra editar a lista no config.js (TEMPLATES).</div></div>
+    <div id="loc-cidade" hidden>
+      <label>Lugar</label>
+      <input id="f-place" placeholder="Nome do lugar (ex.: Mercado, Dentista)">
+      <div class="search"><input id="f-search" placeholder="Endereço, link ou coordenadas do Google Maps"><button id="do-search">Buscar</button></div>
+      <div class="hint">Dica: no Google Maps, segure o dedo no lugar, copie as coordenadas (ex.: -23.6104, -46.6950) e cole aqui.</div>
+      <div id="pick-map"></div>
+      <div class="hint" id="f-coords">Toque no mapa para marcar o ponto.</div>
+    </div>
+
+    <div class="row stack">
+      <div><label>Prazo</label><input id="f-due" type="datetime-local">
+        <div class="quick"><button data-due="2">+2h</button><button data-due="today">Hoje 20h</button><button data-due="tomorrow">Amanhã 12h</button><button data-due="">Sem prazo</button></div></div>
+      <div><label>Lembrete extra</label><input id="f-remind" type="datetime-local">
+        <div class="quick"><button data-rem="60">1h antes</button><button data-rem="1440">1 dia antes</button><button data-rem="">Nenhum</button></div></div>
+    </div>
+    <label>Repetir</label>
+    <div class="chips" id="f-rec"><button data-v="nenhuma" class="on">Não repete</button><button data-v="diaria">Todo dia</button><button data-v="semanal">Toda semana</button><button data-v="mensal">Todo mês</button></div>
+    <div class="check"><input type="checkbox" id="f-agenda" checked><span>📅 Colocar no Google Agenda (precisa de prazo)</span></div>
+    <div class="check" style="margin-top:8px"><input type="checkbox" id="f-notify" checked><span>Mandar notificação agora</span></div>
+    <div class="hint">Ela também é avisada no lembrete extra e quando o prazo vencer.</div>
+    <button class="btn" id="save" style="margin-top:18px">Enviar missão</button>
+    <button class="btn ghost" id="cancel-edit" hidden>Cancelar edição</button>
+    <div class="ok" id="save-msg"></div>
+  </section>
+
+  <!-- ESPECIAL -->
+  <section class="pane" id="p-special">
+    <h2 class="h2">MISSÃO ESPECIAL</h2>
+    <p class="sub">Um pacote de tarefas pra uma ocasião. Cada tarefa ganha prazo antes (ou depois) do dia marcado.</p>
+    <label>Ocasião</label><div class="chips" id="sp-pack"></div>
+    <label>Nome (aparece nas missões)</label><input id="sp-name" placeholder="Ex.: Visita do irmão da Momo">
+    <label>Dia da ocasião</label><input id="sp-date" type="datetime-local">
+    <label>Quem faz</label><div class="chips" id="sp-who"></div>
+    <label>Tarefas (desmarque o que não precisar)</label><div id="sp-tasks"></div>
+    <div class="check"><input type="checkbox" id="sp-agenda" checked><span>📅 Colocar no Google Agenda</span></div>
+    <button class="btn" id="sp-save" style="margin-top:16px">Criar missão especial</button>
+    <div class="ok" id="sp-msg"></div>
+  </section>
+
+  <!-- ROTINA -->
+  <section class="pane" id="p-rotina">
+    <h2 class="h2">ROTINA AUTOMÁTICA</h2>
+    <p class="sub">A planilha cria sozinha as missões de cada dia, semana, quinzena e mês, a partir da aba <b>Rotina</b>.</p>
+    <div class="info-box">
+      <b>1.</b> Toque em <b>Montar a rotina</b>: as tarefas do cardápio (cômodos, Hiro e casal) vão pra aba Rotina da planilha.<br>
+      <b>2.</b> Na planilha, ajuste o que quiser:<br>
+      · <b>quem</b>: <i>alternar</i> (troca toda semana), <i>ambas</i>, <i>momo</i> ou <i>paula</i><br>
+      · <b>ativa</b>: <i>não</i> pra pausar uma tarefa<br>
+      · <b>freq</b>: diaria, semanal, quinzenal, mensal · <b>dia</b>: dom, seg… (prazo das semanais)<br>
+      <b>3.</b> Toque em <b>Gerar agora</b> (ou espere: ela roda sozinha toda manhã).
+    </div>
+    <p class="hint" id="rot-count"></p>
+    <button class="btn" id="rot-import" style="margin-top:12px">Montar a rotina</button>
+    <button class="btn ghost" id="rot-gen">Gerar agora</button>
+    <div class="ok" id="rot-msg"></div>
+  </section>
+
+  <!-- LISTA -->
+  <section class="pane" id="p-list"><h2 class="h2">MISSÕES</h2><div class="chips" id="list-filter" style="margin-bottom:6px"></div><div id="list"></div></section>
+
+  <!-- PRÊMIOS -->
+  <section class="pane" id="p-rewards">
+    <h2 class="h2">PRÊMIOS</h2>
+    <p class="sub">Recompensas reais que ela pode comprar com a grana do jogo.</p>
+    <div class="row" style="grid-template-columns:70px 1fr">
+      <div><label>Emoji</label><input id="r-emoji" value="🎁" maxlength="4"></div>
+      <div><label>Prêmio</label><input id="r-title" placeholder="Ex.: Massagem de 20 min"></div>
+    </div>
+    <div class="row" style="grid-template-columns:1fr 120px">
+      <div><label>Descrição</label><input id="r-desc" placeholder="Detalhes (opcional)"></div>
+      <div><label>Preço ($)</label><input id="r-cost" type="number" min="0" step="10" value="150"></div>
+    </div>
+    <label>Disponível para</label>
+    <div class="chips" id="r-player"></div>
+    <button class="btn" id="r-save" style="margin-top:14px">Adicionar prêmio</button>
+    <div class="section">Cadastrados</div><div id="rlist"></div>
+  </section>
+
+  <!-- RESGATES -->
+  <section class="pane" id="p-redeems"><h2 class="h2">RESGATES</h2><p class="sub">O que ela comprou e você precisa entregar.</p><div id="redlist"></div></section>
+
+  <!-- MAIS -->
+  <section class="pane" id="p-more">
+    <h2 class="h2">AJUSTES</h2>
+    <label>Jogadora</label>
+    <div class="chips" id="m-player"></div>
+    <label>Dar ou tirar grana (bônus ou multa)</label>
+    <div class="search"><input id="adj" type="number" placeholder="Ex.: 50 ou -20"><button id="adj-go">Aplicar</button></div>
+    <label>Notificação de teste (para a jogadora escolhida acima)</label>
+    <button class="btn ghost" id="test">Mandar notificação de teste</button>
+    <div class="ok" id="more-msg"></div>
+    <label>Acesso</label>
+    <button class="btn ghost" id="logout">Trocar código de comando</button>
+    <button class="btn ghost" id="demo-reset" hidden>Recomeçar demonstração</button>
+    <p class="hint">App dela: <a id="player-link" style="color:var(--blue)" href="index.html">index.html</a></p>
+  </section>
+</div>
+
+<div class="gate" id="gate">
+  <h1>CENTRAL DE COMANDO</h1>
+  <p>Digite o código de comando (ADMIN_KEY).</p>
+  <input id="gate-key" autocomplete="off" placeholder="código">
+  <button class="btn" id="gate-go">Entrar</button>
+  <p class="err" id="gate-err"></p>
+</div>
+<div class="toast" id="toast"><div class="av">✓</div><div><b id="toast-t"></b><span id="toast-b"></span></div></div>
+<div class="demo-flag" id="demo-flag" hidden style="bottom:12px">MODO DEMONSTRAÇÃO</div>
+
+<script src="leaflet.js"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
