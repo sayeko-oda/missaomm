@@ -14,7 +14,7 @@ self.CONFIG = {
 
   // URL do Google Apps Script (passo 2 do LEIA-ME).
   // Enquanto estiver vazia, o app roda em MODO DEMONSTRAÇÃO (dados só no navegador).
-  API_URL: "https://script.google.com/macros/s/AKfycbysnMAZo1QLQi0a1k27jNbIiGqSX3MoRQdpd71-ieaVc_Nr0evg5kDm5QA29Wl2KSRQhA/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbxfxENnin7KoRr9KaFm_BqzmTFqUjfR7e2TCuiADie8V9GrQafAOgPkGRAakwX5zPyu7g/exec",
 
   // Firebase (passo 3 do LEIA-ME). Deixe como está até chegar nesse passo.
   FIREBASE: {
