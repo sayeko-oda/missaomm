@@ -8,13 +8,13 @@ self.CONFIG = {
   // Jogadoras. "id" precisa ser igual ao da aba Jogadoras da planilha.
   // "from" é quem aparece mandando as mensagens no celular do jogo de cada uma.
   PLAYERS: [
-    { id: "momo",  name: "Momo",  from: "Paula" },
-    { id: "paula", name: "Paula", from: "Central" }
+    { id: "momo",  name: "Momo",  from: "Paula",   avatar: "🙋🏻‍♀️", color: "#f06292" },
+    { id: "paula", name: "Paula", from: "Central", avatar: "🙋🏻‍♀️", color: "#4fc3f7" }
   ],
 
   // URL do Google Apps Script (passo 2 do LEIA-ME).
   // Enquanto estiver vazia, o app roda em MODO DEMONSTRAÇÃO (dados só no navegador).
-  API_URL: "https://script.google.com/macros/s/AKfycbx74E_cuw-MqDEXjbpjHRKwaeOCZmRUfp-hLcQ6IXhtFdnUBbyEB-Me2q4i6oOmSFqdTg/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbysnMAZo1QLQi0a1k27jNbIiGqSX3MoRQdpd71-ieaVc_Nr0evg5kDm5QA29Wl2KSRQhA/exec",
 
   // Firebase (passo 3 do LEIA-ME). Deixe como está até chegar nesse passo.
   FIREBASE: {
@@ -187,6 +187,62 @@ self.CONFIG = {
     ]
   },
 
+  // Missões de casal (aparecem no painel e entram na rotina como "das duas")
+  COUPLE_TEMPLATES: [
+    { title: "Nota da semana 💌", points: 20, xp: 20, rec: "semanal", kind: "nota", briefing: "Dar a nota da semana pra ela: cumpriu o combinado, carinho, parceria, comunicação e paciência." },
+    { title: "Assistir um filme juntas", points: 20, xp: 20, rec: "semanal" },
+    { title: "Conversa sobre o relacionamento", points: 60, xp: 50, rec: "mensal", briefing: "Como foi o mês? O que foi bom, o que dá pra melhorar, o que cada uma precisa. Feedback com carinho. 💜" },
+    { title: "Jogar um jogo juntas", points: 30, xp: 25, rec: "mensal" },
+    { title: "Começar uma série juntas", points: 30, xp: 25, rec: "mensal" },
+    { title: "Conhecer um lugar diferente", points: 50, xp: 40, rec: "mensal" },
+    { title: "Passear com o Hiro juntas", points: 30, xp: 25, rec: "mensal", category: "hiro" },
+    { title: "Passeio só nós duas", points: 50, xp: 40, rec: "mensal" },
+    { title: "Ir ao cinema", points: 40, xp: 30, rec: "mensal" }
+  ],
+
+  // Missões especiais: pacotes de tarefas pra uma ocasião. "dias": quantos dias ANTES do dia marcado
+  // é o prazo (0 = no próprio dia, negativo = depois). Valem mais que as do dia a dia.
+  SPECIAL_PACKS: [
+    { id: "visita", title: "Receber visita", icon: "🏠", tasks: [
+      { title: "Montar o cardápio da visita", dias: 3, points: 30, xp: 25 },
+      { title: "Fazer a lista de compras da visita", dias: 3, points: 20, xp: 15 },
+      { title: "Fazer as compras da visita", dias: 2, points: 50, xp: 40, category: "compras" },
+      { title: "Arrumar o quarto de hóspedes", dias: 1, points: 40, xp: 30, room: "hospedes" },
+      { title: "Roupa de cama limpa no quarto de hóspedes", dias: 1, points: 25, xp: 20, room: "hospedes" },
+      { title: "Separar toalhas pra visita", dias: 1, points: 15, xp: 10, room: "banheiro" },
+      { title: "Faxina rápida no banheiro e no lavabo", dias: 1, points: 40, xp: 30, room: "banheiro" },
+      { title: "Arrumar a sala", dias: 0, points: 25, xp: 20, room: "sala" },
+      { title: "Abrir espaço na geladeira", dias: 2, points: 15, xp: 10, room: "cozinha" },
+      { title: "Lavar a roupa de cama e as toalhas da visita", dias: -2, points: 30, xp: 20, room: "lavanderia" }
+    ] },
+    { id: "viagem", title: "Viajar", icon: "✈️", tasks: [
+      { title: "Combinar quem cuida do Hiro", dias: 3, points: 30, xp: 25, category: "hiro" },
+      { title: "Ver o que vence na geladeira durante a viagem", dias: 2, points: 20, xp: 15, room: "cozinha", briefing: "Consumir, congelar ou doar o que vai vencer enquanto vocês estiverem fora." },
+      { title: "Adiantar a roupa pra lavar", dias: 2, points: 25, xp: 20, room: "lavanderia" },
+      { title: "Arrumar as malas", dias: 1, points: 30, xp: 25 },
+      { title: "Separar ração e coisas do Hiro", dias: 1, points: 20, xp: 15, category: "hiro", room: "varanda" },
+      { title: "Deixar a casa organizada", dias: 0, points: 30, xp: 25, room: "sala" },
+      { title: "Não deixar louça suja na pia", dias: 0, points: 20, xp: 15, room: "cozinha" },
+      { title: "Tirar todo o lixo da casa", dias: 0, points: 20, xp: 15, room: "cozinha", briefing: "Cozinha, banheiros, lavabo e escritório." },
+      { title: "Fechar janelas e desligar aparelhos", dias: 0, points: 15, xp: 10 },
+      { title: "Desfazer as malas", dias: -1, points: 20, xp: 15 }
+    ] },
+    { id: "jantar", title: "Jantar especial em casa", icon: "🕯️", tasks: [
+      { title: "Escolher o menu", dias: 2, points: 20, xp: 15 },
+      { title: "Comprar os ingredientes", dias: 1, points: 30, xp: 25, category: "compras" },
+      { title: "Arrumar a mesa", dias: 0, points: 20, xp: 15, room: "sala" },
+      { title: "Cozinhar", dias: 0, points: 50, xp: 40, room: "cozinha" },
+      { title: "Lavar tudo depois", dias: -1, points: 30, xp: 25, room: "cozinha" }
+    ] }
+  ],
+
+  // Categorias da nota da semana (de 1 a 5 ⭐)
+  NOTA_CATEGORIAS: ["Cumpriu o combinado", "Carinho", "Parceria", "Comunicação", "Paciência"],
+
+  // Valor que cai com o tempo: 100% ao criar → MIN no prazo → LATE depois do prazo.
+  // Se ficar sem cumprir (1 semana após o prazo, ou quando chega a da rotina seguinte): multa de PENALTY.
+  DECAY: { MIN: 0.5, LATE: 0.25, PENALTY: 0.5 },
+
   // Missões prontas do Hiro 🐶 (aparecem sempre no painel, em qualquer cômodo)
   HIRO_TEMPLATES: [
     { title: "Jogar fora os tapetes higiênicos", points: 10, xp: 10, rec: "diaria", room: "varanda" },
@@ -216,6 +272,7 @@ self.CONFIG = {
     saude:       { label: "Saúde",       icon: "💊", color: "#81c784" },
     nos:         { label: "Nós duas",    icon: "💜", color: "#f06292" },
     hiro:        { label: "Hiro",        icon: "🐶", color: "#c8a27a" },
+    especial:    { label: "Especial",    icon: "🌟", color: "#ffd54f" },
     outro:       { label: "Outro",       icon: "⭐", color: "#ffb74d" }
   }
 };
