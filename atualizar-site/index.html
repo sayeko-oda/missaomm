@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<title>Missão Momo</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- HUD -->
+<header class="hud">
+  <div class="brand"><span id="app-name">MISSÃO MOMO</span><small id="rank">Novata</small></div>
+  <div class="stats">
+    <div class="cash" id="cash">$0</div>
+    <div class="stars" id="stars" title="Missões atrasadas">★★★★★</div>
+    <div class="lvl">Nível <b id="lvl">1</b></div>
+    <div class="xpbar"><i id="xp" style="width:0"></i></div>
+  </div>
+</header>
+
+<main>
+  <!-- MAPA -->
+  <section class="screen on" id="s-map">
+    <div id="map-house" class="house-wrap"></div>
+    <div id="map-city" style="display:none"></div>
+    <div class="map-toggle">
+      <button class="on" data-map="house">CASA</button>
+      <button data-map="city">CIDADE</button>
+    </div>
+    <div class="legend-hint">Toque num ícone para ver a missão</div>
+  </section>
+
+  <!-- MISSÕES -->
+  <section class="screen" id="s-missions"><div class="scroll" id="missions"></div></section>
+
+  <!-- CELULAR -->
+  <section class="screen" id="s-phone">
+    <div class="phone-wrap"><div class="phone"><div class="phone-screen" id="phone"></div></div></div>
+  </section>
+
+  <!-- RECOMPENSAS -->
+  <section class="screen" id="s-rewards"><div class="scroll" id="rewards"></div></section>
+</main>
+
+<nav class="tabs">
+  <button class="on" data-tab="map"><span class="i">🗺️</span>Mapa</button>
+  <button data-tab="missions"><span class="i">🎯</span>Missões<span class="badge" id="b-missions" hidden></span></button>
+  <button data-tab="phone"><span class="i">📱</span>Celular<span class="badge" id="b-phone" hidden></span></button>
+  <button data-tab="rewards"><span class="i">🎁</span>Prêmios</button>
+</nav>
+
+<!-- detalhe da missão -->
+<div class="sheet-bg" id="sheet-bg"></div>
+<div class="sheet" id="sheet"></div>
+
+<!-- missão cumprida -->
+<div class="passed" id="passed"></div>
+
+<!-- notificação interna -->
+<div class="toast" id="toast"><div class="av" id="toast-av">P</div><div><b id="toast-t"></b><span id="toast-b"></span></div></div>
+
+<!-- código de acesso -->
+<div class="gate" id="gate">
+  <h1 id="gate-title">MISSÃO MOMO</h1>
+  <p>Digite o código de acesso que você recebeu.</p>
+  <input id="gate-key" autocomplete="off" placeholder="código">
+  <button class="btn" id="gate-go">Entrar</button>
+  <p class="err" id="gate-err"></p>
+</div>
+
+<div class="demo-flag" id="demo-flag" hidden>MODO DEMONSTRAÇÃO</div>
+
+<script src="leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
