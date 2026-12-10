@@ -7,6 +7,17 @@
  * Depois: Implantar → Nova implantação → App da Web (veja o LEIA-ME).
  */
 
+// ===================== planilha =====================
+// ID da planilha (o trecho entre /d/ e /edit no endereço dela). Assim o script
+// funciona mesmo se não tiver sido criado pelo menu Extensões da planilha.
+const SHEET_ID = "1mdgwqqApB6L4V0_yeEORb1-_8WVS6Ts2EEa1A5lYGCM";
+let _book = null;
+function book() {
+  if (_book) return _book;
+  _book = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive();
+  return _book;
+}
+
 // ===================== estrutura da planilha =====================
 const TABLES = {
   Jogadoras: ["id", "name", "key", "points", "xp", "completed", "email"],
@@ -30,7 +41,7 @@ const ADMIN_ONLY = ["importRotina", "gerarRotina", "saveMissions", "saveMission"
 
 // ===================== configuração inicial =====================
 function configurar() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = book();
   let cfg = ss.getSheetByName("Config");
   if (!cfg) {
     cfg = ss.insertSheet("Config", 0);
@@ -95,7 +106,8 @@ function configurar() {
   ScriptApp.newTrigger("verificarLembretes").timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger("gerarRotina").timeBased().everyHours(1).create();
 
-  Logger.log("✅ Pronto! Códigos de acesso:");
+  Logger.log("✅ Pronto! Planilha: " + book().getName() + " → " + book().getUrl());
+  Logger.log("   Códigos de acesso:");
   Logger.log("   Central (ADMIN_KEY): " + conf("ADMIN_KEY"));
   readTable("Jogadoras").forEach(j => Logger.log("   " + j.name + ": " + j.key));
 }
@@ -593,7 +605,7 @@ function nextRecurrence(m) {
 
 // ===================== planilha =====================
 function sheet(name) {
-  const s = SpreadsheetApp.getActive().getSheetByName(name);
+  const s = book().getSheetByName(name);
   if (!s) throw new Error("Aba '" + name + "' não existe. Rode a função configurar.");
   return s;
 }
@@ -633,13 +645,13 @@ let _conf = null;
 function conf(k) {
   if (!_conf) {
     _conf = {};
-    const s = SpreadsheetApp.getActive().getSheetByName("Config");
+    const s = book().getSheetByName("Config");
     if (s) s.getDataRange().getValues().forEach(r => _conf[String(r[0]).trim()] = String(r[1]).trim());
   }
   return _conf[k] || "";
 }
 function setConf(k, v) {
-  const s = SpreadsheetApp.getActive().getSheetByName("Config"), vals = s.getDataRange().getValues();
+  const s = book().getSheetByName("Config"), vals = s.getDataRange().getValues();
   let row = vals.findIndex(r => String(r[0]).trim() === k) + 1;
   if (!row) { row = vals.length + 1; s.getRange(row, 1).setValue(k); }
   s.getRange(row, 2).setNumberFormat("@").setValue(v);
