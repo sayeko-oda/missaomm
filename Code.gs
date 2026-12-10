@@ -9,7 +9,7 @@
 
 // ===================== estrutura da planilha =====================
 const TABLES = {
-  Jogadoras: ["id", "name", "key", "points", "xp", "completed"],
+  Jogadoras: ["id", "name", "key", "points", "xp", "completed", "email"],
   Missoes:   ["id", "player", "title", "briefing", "category", "points", "xp", "locType", "room", "lat", "lng", "place",
               "dueAt", "remindAt", "recurrence", "status", "createdAt", "completedAt", "notifiedReminder", "notifiedOverdue",
               "agenda", "calEventId"],
@@ -46,14 +46,15 @@ function configurar() {
     if (!s) {
       s = ss.insertSheet(name);
       s.getRange("A:Z").setNumberFormat("@"); // evita que a planilha "converta" datas e números
-      s.getRange(1, 1, 1, TABLES[name].length).setValues([TABLES[name]]).setFontWeight("bold");
       s.setFrozenRows(1);
     }
+    // garante que o cabeçalho tem todas as colunas (útil quando o código é atualizado)
+    s.getRange(1, 1, 1, TABLES[name].length).setValues([TABLES[name]]).setFontWeight("bold");
   });
   if (readTable("Jogadoras").length === 0) {
     writeTable("Jogadoras", [
-      { id: "momo",  name: "Momo",  key: randomKey(6), points: 0, xp: 0, completed: 0 },
-      { id: "paula", name: "Paula", key: randomKey(6), points: 0, xp: 0, completed: 0 }
+      { id: "momo",  name: "Momo",  key: randomKey(6), points: 0, xp: 0, completed: 0, email: "" },
+      { id: "paula", name: "Paula", key: randomKey(6), points: 0, xp: 0, completed: 0, email: "" }
     ]);
   }
   if (readTable("Premios").length === 0) {
@@ -321,10 +322,20 @@ function syncEvent(m) {
     const base = conf("APP_URL");
     const desc = (m.briefing || "") + "\n\nVale $" + m.points + " · " + m.xp + " XP" + (base ? "\nAbrir no app: " + base.replace(/\/?$/, "/") + "index.html?m=" + m.id : "");
     const loc = m.locType === "cidade" && m.lat ? (m.place ? m.place + " (" + m.lat + ", " + m.lng + ")" : m.lat + ", " + m.lng) : "";
+    // convidada: o e-mail da jogadora (aba Jogadoras), se não for a dona da planilha
+    const email = js[idx] && js[idx].email ? String(js[idx].email).trim().toLowerCase() : "";
+    const owner = (Session.getEffectiveUser().getEmail() || "").toLowerCase();
+    const guest = email && email !== owner ? email : "";
     let ev = null;
     if (m.calEventId) { try { ev = cal.getEventById(m.calEventId); } catch (e) {} }
-    if (ev) { ev.setTitle(title); ev.setTime(start, end); ev.setDescription(desc); ev.setLocation(loc); }
-    else { ev = cal.createEvent(title, start, end, { description: desc, location: loc }); m.calEventId = ev.getId(); }
+    if (ev) {
+      ev.setTitle(title); ev.setTime(start, end); ev.setDescription(desc); ev.setLocation(loc);
+      if (guest && !ev.getGuestByEmail(guest)) ev.addGuest(guest);
+    } else {
+      const opts = { description: desc, location: loc };
+      if (guest) { opts.guests = guest; opts.sendInvites = true; }
+      ev = cal.createEvent(title, start, end, opts); m.calEventId = ev.getId();
+    }
     ev.setColor(CalendarApp.EventColor[EVENT_COLORS[idx % EVENT_COLORS.length]]);
   } catch (e) { Logger.log("Agenda: " + e); }
 }

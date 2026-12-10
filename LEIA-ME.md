@@ -59,12 +59,11 @@ A função `configurar` também cria no seu Google Agenda uma agenda chamada **"
 
 É **só de ida**: o que vocês criam no app vai para o Google Agenda, mas nada do Google Agenda entra no app. Não adianta criar evento direto nessa agenda, porque ele não vira missão.
 
-Para a Momo ver a agenda no celular dela:
-1. Abra o Google Agenda no computador → na lista à esquerda, passe o mouse em **Missão Momo** → ⋮ → **Configurações e compartilhamento**.
-2. Em **Compartilhar com pessoas específicas** → **Adicionar pessoas** → e-mail da Momo → permissão **Ver todos os detalhes do evento** → **Enviar**.
-3. Ela aceita o convite pelo e-mail, e a agenda aparece no Google Agenda dela, ao lado das outras.
+**Para as missões da Momo aparecerem na agenda dela:** na aba **Jogadoras** da planilha, preencha a coluna **email** de cada uma com o e-mail do Google. A partir daí, toda missão da Momo com 📅 vira um evento em que ela é **convidada**, e ele aparece sozinho no Google Agenda dela. Suas missões aparecem na sua agenda direto, porque a agenda é sua.
 
-Deixe a permissão só como "ver". Se ela editar um evento por lá, a mudança não volta para o app.
+⚠️ Coloque os e-mails **só na planilha**, nunca no GitHub, porque lá é público.
+
+Se os eventos não aparecerem pra ela: no Google Agenda dela (computador) → ⚙ **Configurações** → **Eventos de e-mail / Convites** → em *Adicionar convites à minha agenda*, escolha **De todos** ou **Apenas remetentes conhecidos**.
 
 ## Passo 3 — Notificações com Firebase (15 min)
 
