@@ -12,15 +12,21 @@ const TABLES = {
   Jogadoras: ["id", "name", "key", "points", "xp", "completed", "email"],
   Missoes:   ["id", "player", "title", "briefing", "category", "points", "xp", "locType", "room", "lat", "lng", "place",
               "dueAt", "remindAt", "recurrence", "status", "createdAt", "completedAt", "notifiedReminder", "notifiedOverdue",
-              "agenda", "calEventId"],
+              "agenda", "calEventId", "rotina", "kind", "gotPoints", "gotXp"],
   Premios:   ["id", "player", "title", "description", "cost", "emoji", "active"],
   Resgates:  ["id", "player", "rewardId", "title", "emoji", "cost", "at", "status"],
   Aparelhos: ["token", "player", "device", "at"],
-  Historico: ["at", "player", "tipo", "descricao", "grana", "xp"]
+  Historico: ["at", "player", "tipo", "descricao", "grana", "xp"],
+  Rotina:    ["id", "ativa", "title", "briefing", "category", "room", "freq", "quem", "dia", "points", "xp", "agenda", "kind"],
+  Notas:     ["id", "semana", "de", "para", "notas", "comentario", "at"],
+  Compromissos: ["id", "criador", "quem", "title", "start", "end", "allDay", "place", "fora", "notes", "calEventId", "createdAt"]
 };
-const NUM = ["points", "xp", "cost", "lat", "lng", "completed"];
-const BOOL = ["notifiedReminder", "notifiedOverdue", "agenda"];
-const ADMIN_ONLY = ["saveMission", "deleteMission", "saveReward", "deleteReward", "deliverRedemption", "adjustPoints", "testNotify"];
+// Valor que cai com o tempo (mesmos números do DECAY no config.js)
+const DECAY = { MIN: 0.5, LATE: 0.25, PENALTY: 0.5 };
+const DIAS = { seg: 0, ter: 1, qua: 2, qui: 3, sex: 4, sab: 5, "sáb": 5, dom: 6 };
+const NUM = ["points", "xp", "cost", "lat", "lng", "completed", "gotPoints", "gotXp"];
+const BOOL = ["notifiedReminder", "notifiedOverdue", "agenda", "allDay", "fora"];
+const ADMIN_ONLY = ["importRotina", "gerarRotina", "saveMissions", "saveMission", "deleteMission", "saveReward", "deleteReward", "deliverRedemption", "adjustPoints", "testNotify"];
 
 // ===================== configuração inicial =====================
 function configurar() {
@@ -57,14 +63,26 @@ function configurar() {
       { id: "paula", name: "Paula", key: randomKey(6), points: 0, xp: 0, completed: 0, email: "" }
     ]);
   }
-  if (readTable("Premios").length === 0) {
-    writeTable("Premios", [
-      { id: uid(), player: "ambas", title: "Massagem de 20 min", description: "Nas costas, com óleo e sem pressa.", cost: 150, emoji: "💆‍♀️", active: "sim" },
-      { id: uid(), player: "ambas", title: "Vale 'hoje eu não lavo louça'", description: "Válido por um dia inteiro.", cost: 100, emoji: "🍽️", active: "sim" },
-      { id: uid(), player: "ambas", title: "Café da manhã na cama", description: "Completo, com suco e tudo.", cost: 250, emoji: "🥐", active: "sim" },
-      { id: uid(), player: "ambas", title: "Jantar fora, você escolhe", description: "Qualquer lugar da cidade.", cost: 600, emoji: "🍷", active: "sim" }
-    ]);
-  }
+  // prêmios padrão (só adiciona os que ainda não existem, pelo nome)
+  const PREMIOS = [
+    { title: "Noite do cinema em casa", description: "Filme escolhido por você, pipoca e cobertor.", cost: 800, emoji: "🍿" },
+    { title: "Noite dos jogos", description: "Você escolhe o jogo.", cost: 800, emoji: "🎲" },
+    { title: "Massagem", description: "20 minutos, com óleo e sem pressa.", cost: 1000, emoji: "💆‍♀️" },
+    { title: "Café da manhã na cama", description: "Completo, com suco e tudo.", cost: 1200, emoji: "🥐" },
+    { title: "Jantar especial em casa", description: "A outra cozinha (ou pede) algo especial, com mesa arrumada.", cost: 2000, emoji: "🕯️" },
+    { title: "Jantar fora", description: "Você escolhe o lugar.", cost: 3000, emoji: "🍷" },
+    { title: "Item da lista de desejos", description: "Um item do carrinho do Mercado Livre, TikTok Shop ou Amazon. Combinem um valor máximo.", cost: 4000, emoji: "🛍️" }
+  ];
+  const ANTIGOS = ["vale 'hoje eu não lavo louça'", "massagem de 20 min", "jantar fora, você escolhe"];
+  const pr = readTable("Premios");
+  pr.forEach(r => { if (ANTIGOS.indexOf(r.title.toLowerCase()) >= 0) r.active = "não"; });
+  PREMIOS.forEach(p => {
+    const old = pr.find(r => r.title.toLowerCase() === p.title.toLowerCase());
+    if (old) { if (old.cost <= p.cost / 3) old.cost = p.cost; } // só corrige valores antigos (bem mais baratos)
+    else pr.push({ id: uid(), player: "ambas", title: p.title, description: p.description, cost: p.cost, emoji: p.emoji, active: "sim" });
+  });
+  writeTable("Premios", pr);
+  if (!conf("META_CORACAO") || conf("META_CORACAO") === "600") setConf("META_CORACAO", "1200");
   ["Página1", "Sheet1", "Planilha1"].forEach(n => { const s = ss.getSheetByName(n); if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s); });
 
   // agenda do Google (só ida: app → Google Agenda)
@@ -73,8 +91,9 @@ function configurar() {
     setConf("CALENDAR_ID", cal.getId());
   }
 
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "verificarLembretes").forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ["verificarLembretes", "gerarRotina"].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("verificarLembretes").timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger("gerarRotina").timeBased().everyHours(1).create();
 
   Logger.log("✅ Pronto! Códigos de acesso:");
   Logger.log("   Central (ADMIN_KEY): " + conf("ADMIN_KEY"));
@@ -117,22 +136,72 @@ function handle(req, role, me) {
     }
 
     case "complete": {
-      const ms = readTable("Missoes");
+      const ms = readTable("Missoes"), js = readTable("Jogadoras");
       const m = ms.find(x => x.id === req.id);
       if (!m || m.status !== "ativa" || (me && m.player !== me)) throw new Error("Missão não encontrada ou já cumprida");
-      const js = readTable("Jogadoras"), p = js.find(j => j.id === m.player);
-      if (!p) throw new Error("Jogadora da missão não existe");
-      const before = levelFromXp(p.xp);
-      const late = m.dueAt && new Date(m.dueAt) < new Date();
-      const pts = late ? Math.round(m.points / 2) : m.points;
-      m.status = "cumprida"; m.completedAt = now();
-      const next = nextRecurrence(m); if (next) ms.push(next);
-      syncEvent(m); if (next) syncEvent(next);
-      writeTable("Missoes", ms);
-      p.points += pts; p.xp += m.xp; p.completed += 1; writeTable("Jogadoras", js);
-      log(p.id, "missão", m.title + (late ? " (atrasada)" : ""), pts, m.xp);
-      const after = levelFromXp(p.xp);
-      const s = state(me); s.reward = { points: pts, xp: m.xp, late: !!late, levelUp: after > before ? after : 0 };
+      const reward = completeMission(m, ms, js);
+      writeTable("Missoes", ms); writeTable("Jogadoras", js);
+      const s = state(me); s.reward = reward;
+      return s;
+    }
+
+    case "rate": {
+      if (!me) throw new Error("Só a jogadora pode dar nota");
+      const js = readTable("Jogadoras"), wk = "w" + weekIndex(new Date());
+      const notas = readTable("Notas");
+      js.filter(j => j.id !== me).forEach(o => {
+        const old = notas.find(n => n.semana === wk && n.de === me && n.para === o.id);
+        const row = old || { id: uid(), semana: wk, de: me, para: o.id };
+        row.notas = JSON.stringify(req.scores || {}); row.comentario = String(req.comment || "").slice(0, 500); row.at = now();
+        if (!old) notas.push(row);
+        sendPush(o.id, "💌 Você recebeu a nota da semana", "Abra o app para ver.", "");
+      });
+      writeTable("Notas", notas);
+      // cumpre a missão "nota da semana", se houver
+      const ms = readTable("Missoes"), m = ms.find(x => x.status === "ativa" && x.player === me && x.kind === "nota");
+      let reward = null;
+      if (m) { reward = completeMission(m, ms, js); writeTable("Missoes", ms); writeTable("Jogadoras", js); }
+      const s = state(me); s.reward = reward; s.ratedMission = m ? m.title : "";
+      return s;
+    }
+
+    case "saveCompromisso": {
+      const cs = readTable("Compromissos"), c = req.compromisso || {};
+      if (!c.title || !c.start) throw new Error("Preencha o nome e a data.");
+      let row = c.id ? cs.find(x => x.id === c.id) : null;
+      if (c.id && !row) throw new Error("Compromisso não encontrado");
+      if (row && me && row.criador !== me) throw new Error("Só quem criou pode editar.");
+      const quem = c.quem === "ambas" ? "ambas" : (me || c.quem || "ambas");
+      if (!row) { row = { id: uid(), criador: me || "admin", createdAt: now(), calEventId: "" }; cs.push(row); }
+      Object.assign(row, { quem: quem, title: String(c.title).slice(0, 80), start: c.start, end: c.end || "", allDay: !!c.allDay,
+        place: String(c.place || "").slice(0, 120), fora: !!c.fora, notes: String(c.notes || "").slice(0, 300) });
+      syncCompromisso(row);
+      writeTable("Compromissos", cs);
+      const others = readTable("Jogadoras").map(j => j.id).filter(id => id !== me && (quem === "ambas" || id === quem));
+      others.forEach(id => sendPush(id, "📌 Compromisso: " + row.title, fmt(row.start) + (row.place ? " · " + row.place : ""), ""));
+      return state(me);
+    }
+    case "deleteCompromisso": {
+      const cs = readTable("Compromissos"), row = cs.find(x => x.id === req.id);
+      if (!row) return state(me);
+      if (me && row.criador !== me) throw new Error("Só quem criou pode apagar.");
+      deleteEvent(row);
+      writeTable("Compromissos", cs.filter(x => x.id !== req.id));
+      return state(me);
+    }
+
+    case "importRotina": {
+      const cur = readTable("Rotina");
+      if (cur.length && !req.replace) throw new Error("A aba Rotina já tem tarefas. Apague as linhas dela na planilha para importar de novo.");
+      writeTable("Rotina", (req.rows || []).map(r => ({ id: uid(), ativa: r.ativa || "sim", title: r.title, briefing: r.briefing || "", category: r.category || "casa",
+        room: r.room || "", freq: r.freq || "semanal", quem: r.quem || "alternar", dia: r.dia || "dom", points: Number(r.points) || 0, xp: Number(r.xp) || 0,
+        agenda: r.agenda ? "sim" : "", kind: r.kind || "" })));
+      const s = state(null); s.info = "✔ " + (req.rows || []).length + " tarefas na aba Rotina.";
+      return s;
+    }
+    case "gerarRotina": {
+      const n = gerarRotina(true);
+      const s = state(null); s.info = n ? "✔ " + n + " missões novas criadas." : "Nenhuma missão nova: a rotina deste período já foi gerada.";
       return s;
     }
 
@@ -174,6 +243,19 @@ function handle(req, role, me) {
       }
       return state(null);
     }
+    case "saveMissions": { // missão especial: várias de uma vez
+      const ms = readTable("Missoes"), ids = readTable("Jogadoras").map(j => j.id), per = {};
+      (req.missions || []).forEach(m => {
+        if (ids.indexOf(m.player) < 0) return;
+        const saved = { id: uid(), status: "ativa", createdAt: now(), completedAt: "", notifiedReminder: false, notifiedOverdue: false, calEventId: "", rotina: "", kind: "", gotPoints: "", gotXp: "" };
+        ["player", "title", "briefing", "category", "points", "xp", "locType", "room", "lat", "lng", "place", "dueAt", "remindAt", "recurrence", "agenda"].forEach(f => saved[f] = m[f]);
+        syncEvent(saved); ms.push(saved); per[m.player] = (per[m.player] || 0) + 1;
+      });
+      writeTable("Missoes", ms);
+      Object.keys(per).forEach(pid => sendPush(pid, "🌟 Missão especial: " + (req.packTitle || "nova"), per[pid] + " tarefas novas pra você.", ""));
+      const s = state(null); s.info = "✔ " + Object.values(per).reduce((a, b) => a + b, 0) + " missões criadas.";
+      return s;
+    }
     case "deleteMission": {
       const ms = readTable("Missoes"), m = ms.find(x => x.id === req.id);
       if (m) deleteEvent(m);
@@ -210,15 +292,131 @@ function handle(req, role, me) {
 function visibleTo(r, me) { return !r.player || r.player === "ambas" || r.player === me; }
 
 function state(me) {
-  const players = readTable("Jogadoras").map(j => ({ id: j.id, name: j.name, points: j.points, xp: j.xp, completed: j.completed, level: levelFromXp(j.xp) }));
   const missions = readTable("Missoes"), rewards = readTable("Premios").filter(r => r.active !== "não"), red = readTable("Resgates");
-  if (!me) return { players: players, missions: missions, rewards: rewards, redemptions: red };
+  const ws = weekStart(new Date()), wk = "w" + weekIndex(new Date());
+  const players = readTable("Jogadoras").map(j => ({ id: j.id, name: j.name, points: j.points, xp: j.xp, completed: j.completed, level: levelFromXp(j.xp),
+    weekXp: missions.filter(m => m.player === j.id && m.status === "cumprida" && m.completedAt && new Date(m.completedAt) >= ws)
+                    .reduce((a, m) => a + (m.gotXp !== "" && m.gotXp != null ? Number(m.gotXp) : Number(m.xp) || 0), 0) }));
+  const heart = { goal: Number(conf("META_CORACAO")) || 1200, weekStart: ws.toISOString(), weekEnd: new Date(ws.getTime() + 7 * 864e5).toISOString() };
+  const decay = DECAY;
+  const comps = readTable("Compromissos").filter(c => new Date(c.end || c.start) > new Date(Date.now() - 2 * 864e5));
+  if (!me) return { players: players, missions: missions, rewards: rewards, redemptions: red, heart: heart, decay: decay, compromissos: comps };
+  const notas = readTable("Notas");
   return {
     player: players.find(p => p.id === me), players: players,
     missions: missions.filter(m => m.player === me),
     rewards: rewards.filter(r => visibleTo(r, me)),
-    redemptions: red.filter(r => r.player === me)
+    redemptions: red.filter(r => r.player === me),
+    heart: heart, decay: decay,
+    compromissos: comps, // as duas veem todos; só quem criou edita
+    notes: { received: notas.filter(n => n.para === me).slice(-16), ratedThisWeek: notas.some(n => n.semana === wk && n.de === me) }
   };
+}
+
+// ===================== valor que cai com o tempo =====================
+function valueFactor(m, t) {
+  t = t || new Date();
+  if (!m.dueAt) return 1;
+  const due = new Date(m.dueAt).getTime(), now = t.getTime();
+  if (now > due) return DECAY.LATE;
+  const start = m.createdAt ? new Date(m.createdAt).getTime() : due - 7 * 864e5;
+  const frac = Math.min(1, Math.max(0, (now - start) / Math.max(1, due - start)));
+  return 1 - (1 - DECAY.MIN) * frac;
+}
+function completeMission(m, ms, js) {
+  const p = js.find(j => j.id === m.player);
+  if (!p) throw new Error("Jogadora da missão não existe");
+  const before = levelFromXp(p.xp), f = valueFactor(m);
+  const late = m.dueAt && new Date(m.dueAt) < new Date();
+  const pts = Math.round(m.points * f), xp = Math.round(m.xp * f);
+  m.status = "cumprida"; m.completedAt = now(); m.gotPoints = pts; m.gotXp = xp;
+  const next = nextRecurrence(m); if (next) ms.push(next);
+  syncEvent(m); if (next) syncEvent(next);
+  p.points += pts; p.xp += xp; p.completed += 1;
+  log(p.id, "missão", m.title + (late ? " (atrasada)" : ""), pts, xp);
+  const after = levelFromXp(p.xp);
+  return { points: pts, xp: xp, late: !!late, factor: Math.round(f * 100), levelUp: after > before ? after : 0 };
+}
+// missão não cumprida: vira "perdida" e desconta multa
+function perder(m, js, semMulta) {
+  const p = js.find(j => j.id === m.player);
+  const pen = semMulta ? 0 : Math.round(m.points * DECAY.PENALTY);
+  m.status = "perdida"; m.completedAt = now(); m.gotPoints = -pen; m.gotXp = 0;
+  if (p && pen) { p.points -= pen; log(p.id, "multa", "Perdida: " + m.title, -pen, 0); }
+  syncEvent(m);
+  return pen;
+}
+
+// ===================== datas no horário de Brasília =====================
+const SP_OFFSET = 3 * 3600e3; // UTC-3
+function spParts(d) { const x = new Date(d.getTime() - SP_OFFSET); return { y: x.getUTCFullYear(), m: x.getUTCMonth(), d: x.getUTCDate(), h: x.getUTCHours(), dow: (x.getUTCDay() + 6) % 7 }; }
+function fromSp(y, m, d, h) { return new Date(Date.UTC(y, m, d, h || 0) + SP_OFFSET); }
+function weekStart(t) { const p = spParts(t); return fromSp(p.y, p.m, p.d - p.dow, 0); }
+function weekIndex(t) { return Math.floor((weekStart(t).getTime() - fromSp(2024, 0, 1, 0).getTime()) / (7 * 864e5) + 0.5); }
+
+// ===================== viagens ("fora de casa") =====================
+function viagens() { return readTable("Compromissos").filter(c => c.fora && c.start); }
+function compEnd(c) {
+  const e = new Date(c.end || c.start);
+  if (c.allDay || !c.end) { const p = spParts(e); return fromSp(p.y, p.m, p.d + 1, 0); } // fim do dia
+  return e;
+}
+function awayAt(pid, t, vs) {
+  vs = vs || viagens();
+  return vs.some(c => (c.quem === "ambas" || c.quem === pid) && new Date(c.start) <= t && t < compEnd(c));
+}
+function returnAfter(pid, t, vs) { // fim da viagem que cobre t
+  vs = vs || viagens();
+  const c = vs.find(c => (c.quem === "ambas" || c.quem === pid) && new Date(c.start) <= t && t < compEnd(c));
+  return c ? compEnd(c) : null;
+}
+
+// ===================== rotina automática (gatilho a cada hora) =====================
+function gerarRotina(force) {
+  const t = new Date(), P = spParts(t);
+  if (!force && P.h < 6) return 0; // só depois das 6h
+  const rows = readTable("Rotina").filter(r => r.title && r.ativa !== "não");
+  if (!rows.length) return 0;
+  const ms = readTable("Missoes"), js = readTable("Jogadoras"), ids = js.map(j => j.id);
+  const ws = weekStart(t), wi = weekIndex(t), created = {}, lost = {}, vs = viagens();
+  rows.forEach(r => {
+    const freq = r.freq || "semanal", dia = DIAS[String(r.dia || "dom").toLowerCase().slice(0, 3)];
+    let period, due, alt;
+    if (freq === "diaria") { period = "d" + P.y + "-" + (P.m + 1) + "-" + P.d; due = fromSp(P.y, P.m, P.d, 20); alt = wi; }
+    else if (freq === "quinzenal") { const q = Math.floor(wi / 2); period = "q" + q; due = new Date(ws.getTime() - (wi % 2) * 7 * 864e5 + (7 + (dia == null ? 6 : dia)) * 864e5 + 20 * 3600e3); alt = q; }
+    else if (freq === "mensal") { period = "m" + P.y + "-" + (P.m + 1); due = fromSp(P.y, P.m + 1, 0, 20); alt = P.y * 12 + P.m; }
+    else { period = "w" + wi; due = new Date(ws.getTime() + (dia == null ? 6 : dia) * 864e5 + 20 * 3600e3); alt = wi; }
+    // missões antigas desta tarefa que ninguém cumpriu: perdidas
+    ms.filter(x => x.status === "ativa" && x.rotina && x.rotina.split("|")[0] === r.id && x.rotina.split("|")[1] !== period)
+      .forEach(x => { perder(x, js, awayAt(x.player, new Date(x.dueAt), vs)); lost[x.player] = (lost[x.player] || 0) + 1; });
+    const quem = String(r.quem || "alternar").toLowerCase();
+    let who = quem === "ambas" ? ids : quem === "alternar" ? [ids[alt % ids.length]] : ids.filter(i => i === quem);
+    if (freq === "diaria") {
+      // quem está viajando não recebe as diárias; elas vão pra quem ficou em casa
+      const home = ids.filter(i => !awayAt(i, t, vs));
+      who = quem === "ambas" ? who.filter(i => home.indexOf(i) >= 0) : who.map(i => home.indexOf(i) >= 0 ? i : home[0]).filter(Boolean);
+    }
+    who.forEach(pid => {
+      let dueP = due;
+      const back = awayAt(pid, due, vs) ? returnAfter(pid, due, vs) : null;
+      if (back) { const b = spParts(back); dueP = fromSp(b.y, b.m, b.d, 20); if (dueP <= back) dueP = fromSp(b.y, b.m, b.d + 1, 20); }
+      const key = r.id + "|" + period + "|" + pid;
+      if (ms.some(x => x.rotina === key)) return;
+      const m = { id: uid(), player: pid, title: r.title, briefing: r.briefing, category: r.category || "casa", points: r.points, xp: r.xp,
+        locType: r.room ? "casa" : "nenhum", room: r.room || "", lat: "", lng: "", place: "", dueAt: dueP.toISOString(), remindAt: "",
+        recurrence: "nenhuma", status: "ativa", createdAt: now(), completedAt: "", notifiedReminder: false, notifiedOverdue: false,
+        agenda: r.agenda === "sim" || r.agenda === true, calEventId: "", rotina: key, kind: r.kind || "", gotPoints: "", gotXp: "" };
+      syncEvent(m);
+      ms.push(m); (created[pid] = created[pid] || []).push(m.title);
+    });
+  });
+  writeTable("Missoes", ms); writeTable("Jogadoras", js);
+  let total = 0;
+  Object.keys(created).forEach(pid => {
+    const list = created[pid]; total += list.length;
+    sendPush(pid, "📋 " + list.length + " missões novas na rotina", list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : ""), "");
+  });
+  return total;
 }
 
 // ===================== lembretes (gatilho a cada 5 min) =====================
@@ -227,18 +425,23 @@ function verificarLembretes() {
   if (!lock.tryLock(10000)) return;
   try {
     const ms = readTable("Missoes"), t = new Date();
-    let changed = false;
+    let changed = false, js = null;
     ms.filter(m => m.status === "ativa").forEach(m => {
       if (m.remindAt && !m.notifiedReminder && new Date(m.remindAt) <= t) {
         sendPush(m.player, "⏰ Lembrete: " + m.title, m.dueAt ? "Prazo " + fmt(m.dueAt) + ". Vale $" + m.points + "." : "Não esquece! 😉", m.id);
         m.notifiedReminder = true; changed = true;
       }
       if (m.dueAt && !m.notifiedOverdue && new Date(m.dueAt) <= t) {
-        sendPush(m.player, "★ Você está sendo procurada!", "A missão \"" + m.title + "\" passou do prazo. Agora vale metade da grana.", m.id);
+        if (!m.rotina || m.category === "nos") sendPush(m.player, "★ Você está sendo procurada!", "A missão \"" + m.title + "\" passou do prazo. Agora vale só " + Math.round(DECAY.LATE * 100) + "% da grana.", m.id);
         m.notifiedOverdue = true; m.notifiedReminder = true; changed = true;
       }
+      // missão avulsa: 1 semana depois do prazo, vira perdida com multa
+      if (!m.rotina && m.dueAt && t - new Date(m.dueAt) > 7 * 864e5) {
+        if (!js) js = readTable("Jogadoras");
+        perder(m, js, awayAt(m.player, new Date(m.dueAt))); changed = true;
+      }
     });
-    if (changed) writeTable("Missoes", ms);
+    if (changed) { writeTable("Missoes", ms); if (js) writeTable("Jogadoras", js); }
   } finally { lock.releaseLock(); }
 }
 
@@ -339,6 +542,29 @@ function syncEvent(m) {
     ev.setColor(CalendarApp.EventColor[EVENT_COLORS[idx % EVENT_COLORS.length]]);
   } catch (e) { Logger.log("Agenda: " + e); }
 }
+function syncCompromisso(c) {
+  try {
+    const cal = calendar(); if (!cal) return;
+    const js = readTable("Jogadoras"), owner = (Session.getEffectiveUser().getEmail() || "").toLowerCase();
+    const who = c.quem === "ambas" ? "Nós duas" : ((js.find(j => j.id === c.quem) || {}).name || c.quem);
+    const title = (c.fora ? "✈️ " : "📌 ") + "[" + who + "] " + c.title;
+    const guests = js.filter(j => (c.quem === "ambas" || j.id === c.quem) && j.email && String(j.email).toLowerCase() !== owner).map(j => String(j.email).trim());
+    const start = new Date(c.start);
+    let ev = null;
+    if (c.calEventId) { try { ev = cal.getEventById(c.calEventId); } catch (e) {} }
+    if (ev) { try { ev.deleteEvent(); } catch (e) {} ev = null; } // recria (mais simples que converter dia inteiro ↔ horário)
+    const opts = { description: c.notes || "", location: c.place || "" };
+    if (guests.length) { opts.guests = guests.join(","); opts.sendInvites = true; }
+    if (c.allDay) {
+      const p = spParts(start), e = spParts(new Date(c.end || c.start));
+      ev = cal.createAllDayEvent(title, new Date(p.y, p.m, p.d), new Date(e.y, e.m, e.d + 1), opts);
+    } else {
+      const end = c.end ? new Date(c.end) : new Date(start.getTime() + 3600e3);
+      ev = cal.createEvent(title, start, end, opts);
+    }
+    c.calEventId = ev.getId();
+  } catch (e) { Logger.log("Agenda (compromisso): " + e); }
+}
 function deleteEvent(m) {
   if (!m.calEventId) return;
   try { const cal = calendar(), ev = cal && cal.getEventById(m.calEventId); if (ev) ev.deleteEvent(); } catch (e) { Logger.log("Agenda: " + e); }
@@ -346,7 +572,7 @@ function deleteEvent(m) {
 }
 
 // ===================== regras do jogo =====================
-function xpForLevel(n) { return 50 * n * (n - 1); }
+function xpForLevel(n) { return 200 * n * (n - 1); }
 function levelFromXp(xp) { let n = 1; while (xpForLevel(n + 1) <= xp) n++; return n; }
 
 function nextRecurrence(m) {

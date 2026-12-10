@@ -92,6 +92,21 @@ Faça isso no celular da Momo (com o código dela) e no seu (com o seu código d
 
 ---
 
+## Rotina automática, missões especiais e compromissos
+
+- **Rotina:** na Central, aba **Rotina** → **Montar a rotina**. Isso copia o cardápio de tarefas (cômodos, Hiro e casal) para a aba **Rotina** da planilha. Lá dá pra ajustar cada tarefa:
+  - `quem`: *alternar* (troca toda semana), *ambas*, *momo* ou *paula*
+  - `ativa`: *não* para pausar
+  - `freq`: diaria, semanal, quinzenal, mensal
+  - `dia`: o dia do prazo das semanais (dom, seg…)
+
+  A planilha cria as missões sozinha toda manhã. Os prazos padrão são: diárias às 20h do mesmo dia, semanais no domingo às 20h, mensais no último dia do mês às 20h.
+- **Missão especial:** na Central, aba **🌟 Especial**. Escolha a ocasião (receber visita, viajar, jantar especial), o dia e quem faz, e todas as tarefas são criadas de uma vez, valendo 50% a mais.
+- **Compromissos:** no jogo, **Celular → Agenda → + Compromisso**. As duas podem criar, e só quem criou edita. Eles vão pro Google Agenda. Marcando **✈️ Fora de casa**, a rotina se ajusta: as diárias de quem viajou vão pra quem ficou, prazos que caem na viagem são adiados pra depois da volta, e não tem multa durante a viagem.
+- **Nota da semana:** toda semana, cada uma dá uma nota pra outra (cumpriu o combinado, carinho, parceria, comunicação, paciência). Fica em **Celular → Notas**.
+- **Coração da semana:** a aba 💜 mostra as duas andando até o coração com o XP da semana. A meta fica na aba Config (`META_CORACAO`, padrão 1200). Recomeça toda segunda.
+- **Valor que cai com o tempo:** a missão começa valendo 100% e vai caindo até 50% no prazo. Depois do prazo, vale 25%. Se ficar sem cumprir (1 semana depois do prazo, ou quando chega a da rotina seguinte), vira **perdida** e desconta 50% do valor da grana.
+
 ## Como o jogo funciona
 
 - **Missão nova**: chega na hora como notificação (se "Mandar notificação agora" estiver marcado) e como mensagem no celular do jogo.
